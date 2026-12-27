@@ -20,26 +20,21 @@ jobs:
         include:
           - os: ubuntu-latest
             name: linux-x64
-            image: quay.io/pypa/manylinux2014_x86_64
           - os: ubuntu-22.04-arm
             name: linux-arm64
-            image: quay.io/pypa/manylinux2014_aarch64
     runs-on: ${{ matrix.os }}
     container:
-      image: ${{ matrix.image }}
+      image: python:3.11-slim-bullseye
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Dependencies
         run: |
-          export PATH=/opt/python/cp311-cp311/bin:$PATH
           python -V
           pip install -r requirements.txt pyinstaller
 
       - name: Build with PyInstaller
-        run: |
-          export PATH=/opt/python/cp311-cp311/bin:$PATH
-          cd Linux && pyinstaller lazagne.spec
+        run: cd Linux && pyinstaller lazagne.spec
 
       - name: Rename artifact
         run: mv Linux/dist/laZagne laZagne-${{ matrix.name }}
