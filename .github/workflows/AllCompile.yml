@@ -15,9 +15,6 @@ jobs:
           - os: ubuntu-22.04-arm
             dir: Linux
             name: linux-arm64
-          - os: macos-15-intel
-            dir: Mac
-            name: macos-x64
           - os: macos-15
             dir: Mac
             name: macos-arm64
