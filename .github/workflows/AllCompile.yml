@@ -28,6 +28,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install binutils
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends binutils
+
       - name: Install Dependencies
         run: |
           python -V
