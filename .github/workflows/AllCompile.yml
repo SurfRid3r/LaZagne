@@ -13,21 +13,45 @@ on:
         default: 'v2.4.7-fork.1'
 
 jobs:
-  build:
+  build-linux:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-22.04
-            dir: Linux
+          - os: ubuntu-latest
             name: linux-x64
+            image: quay.io/pypa/manylinux2014_x86_64
           - os: ubuntu-22.04-arm
-            dir: Linux
             name: linux-arm64
-          - os: windows-latest
-            dir: Windows
-            name: windows-x64
+            image: quay.io/pypa/manylinux2014_aarch64
     runs-on: ${{ matrix.os }}
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Dependencies
+        run: |
+          export PATH=/opt/python/cp311-cp311/bin:$PATH
+          python -V
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build with PyInstaller
+        run: |
+          export PATH=/opt/python/cp311-cp311/bin:$PATH
+          cd Linux && pyinstaller lazagne.spec
+
+      - name: Rename artifact
+        run: mv Linux/dist/laZagne laZagne-${{ matrix.name }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: laZagne-${{ matrix.name }}
+          path: laZagne-${{ matrix.name }}*
+
+  build-windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -42,22 +66,17 @@ jobs:
           pip install pyinstaller
 
       - name: Build with PyInstaller
-        run: cd ${{ matrix.dir }} && pyinstaller lazagne.spec
+        run: cd Windows && pyinstaller lazagne.spec
 
-      - name: Rename artifact (non-Windows)
-        if: runner.os != 'Windows'
-        run: mv ${{ matrix.dir }}/dist/laZagne laZagne-${{ matrix.name }}
-
-      - name: Rename artifact (Windows)
-        if: runner.os == 'Windows'
+      - name: Rename artifact
         shell: pwsh
-        run: Move-Item ${{ matrix.dir }}\dist\laZagne.exe laZagne-${{ matrix.name }}.exe
+        run: Move-Item Windows\dist\laZagne.exe laZagne-windows-x64.exe
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: laZagne-${{ matrix.name }}
-          path: laZagne-${{ matrix.name }}*
+          name: laZagne-windows-x64
+          path: laZagne-windows-x64.exe
 
   build-macos:
     runs-on: macos-15
@@ -87,7 +106,7 @@ jobs:
           path: laZagne-macos-arm64
 
   release:
-    needs: build
+    needs: [build-linux, build-windows]
     if: ${{ inputs.publish == true }}
     runs-on: ubuntu-latest
     permissions:
@@ -109,5 +128,5 @@ jobs:
           gh release create "$TAG" dist/* \
             --prerelease \
             --title "LaZagne CI builds ($TAG)" \
-            --notes "PyInstaller onefile builds from fork CI." \
+            --notes "PyInstaller onefile builds from fork CI. Linux binaries built on manylinux2014 (glibc 2.17 baseline)." \
           || gh release upload "$TAG" dist/* --clobber
