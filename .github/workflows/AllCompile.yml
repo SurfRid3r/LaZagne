@@ -1,0 +1,57 @@
+name: Build All Platforms
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            dir: Linux
+            name: linux-x64
+          - os: ubuntu-22.04-arm
+            dir: Linux
+            name: linux-arm64
+          - os: macos-13
+            dir: Mac
+            name: macos-x64
+          - os: macos-14
+            dir: Mac
+            name: macos-arm64
+          - os: windows-latest
+            dir: Windows
+            name: windows-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Build with PyInstaller
+        run: cd ${{ matrix.dir }} && pyinstaller lazagne.spec
+
+      - name: Rename artifact (non-Windows)
+        if: runner.os != 'Windows'
+        run: mv ${{ matrix.dir }}/dist/laZagne laZagne-${{ matrix.name }}
+
+      - name: Rename artifact (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Move-Item ${{ matrix.dir }}\dist\laZagne.exe laZagne-${{ matrix.name }}.exe
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: laZagne-${{ matrix.name }}
+          path: laZagne-${{ matrix.name }}*
